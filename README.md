@@ -1,4 +1,7 @@
 # ComInfo
+Label COM ports to keep track of devices even if the COM port changes.
+<img width="181" height="199" alt="image" src="https://github.com/user-attachments/assets/4533859c-7c62-4217-9d37-d6dd51aa37b5" />
+
 - Run from the command line to display all Com Ports.
 - Nicknames: Devices can be given nicknames in a settings.json file.
 - Continuous mode: Updates display when USB serial devices are added or removed.
