@@ -24,6 +24,10 @@ pub struct Args {
     #[arg(short, long)]
     continuous: bool,
 
+    /// Show all USB COM port details without applying aliases or hiding ports
+    #[arg(short, long, conflicts_with_all = ["alias", "save"])]
+    raw: bool,
+
     /// Leave blank to search for settings in exe directory
     #[arg(short, long)]
     settings: Option<PathBuf>,
@@ -53,6 +57,30 @@ fn main() {
 
     let args = Args::parse();
 
+    let application_settings = ApplicationSettings {
+        file_settings: configure_ports(&args),
+        verbose: args.verbose,
+    };
+
+    if args.alias.is_some() {
+        let alias = args.alias.unwrap();
+        print_com(&alias.trim().to_string(), &application_settings);
+        return;
+    } else if args.continuous {
+        continuous_update(&term, application_settings);
+    } else {
+        single_update(application_settings);
+    }
+}
+
+fn configure_ports(args: &Args) -> settings::Settings {
+    let no_aliases = settings::Settings {
+        com_ports: Vec::new(),
+    };
+    if args.raw {
+        return no_aliases;
+    }
+
     // Copy the settings file to user docs if it doesn't already exist
     let install_result = install_settings_file();
     if install_result.is_err() {
@@ -64,21 +92,13 @@ fn main() {
         settings::find_settings_path(&args.settings, args.verbose);
 
     // Open path and extract settings
-    let file_settings =
-        read_settings_from_file(&settings_file_path).unwrap_or(settings::Settings {
-            com_ports: Vec::new(),
-        });
+    let file_settings = read_settings_from_file(&settings_file_path).unwrap_or(no_aliases);
 
     let valid_settings = validate_settings(&file_settings);
 
     if valid_settings.is_err() {
         eprintln!("{}", valid_settings.unwrap_err())
     }
-
-    let application_settings = ApplicationSettings {
-        file_settings,
-        verbose: args.verbose,
-    };
 
     if args.save {
         let result = settings::write_setting_to_file(
@@ -100,15 +120,8 @@ fn main() {
             );
         }
     }
-    if args.alias.is_some() {
-        let alias = args.alias.unwrap();
-        print_com(&alias.trim().to_string(), &application_settings);
-        return;
-    } else if args.continuous {
-        continuous_update(&term, application_settings);
-    } else {
-        single_update(application_settings);
-    }
+
+    file_settings
 }
 
 fn continuous_update(term: &Term, settings: ApplicationSettings) {
@@ -216,5 +229,28 @@ fn print_com(alias: &String, settings: &ApplicationSettings) {
         println!("No COM ports found.")
     } else {
         println!("No COM port found with alias: {}", alias);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn raw_skips_saved_aliases_in_both_display_modes() {
+        for flag in ["--raw", "-rc"] {
+            let args = Args::try_parse_from(["comi", flag, "--settings", "settings.json"]).unwrap();
+            let saved = read_settings_from_file(&args.settings).unwrap();
+            assert!(!saved.com_ports.is_empty());
+            assert!(configure_ports(&args).com_ports.is_empty());
+        }
+    }
+
+    #[test]
+    fn raw_conflicts_with_alias_lookup_and_save() {
+        for flag in ["--alias=example", "--save"] {
+            let error = Args::try_parse_from(["comi", "--raw", flag]).unwrap_err();
+            assert_eq!(error.kind(), clap::error::ErrorKind::ArgumentConflict);
+        }
     }
 }

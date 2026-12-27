@@ -14,6 +14,7 @@ Label COM ports to keep track of devices even if the COM port changes.
 ## Running
 * Run `comi` from the command line
 * Alternatively, run `ComiRun` from the Windows Start Menu
+* Run `comi --raw` (or `comi -r`) to see the device details for every USB COM port, including ports hidden by an empty alias. This skips the settings file and also works in continuous mode (`comi -rc`).
 * Run `comi -h` to see all available options
 
 ## Giving Ports Aliases
